@@ -10,7 +10,7 @@
 #include <sys/mman.h>
 #include <sys/types.h>
 
-#ifndef __APPLE__
+#ifdef __ASIUS_HARDWARE__
 #include <linux/dma-buf.h>
 #include <linux/dma-heap.h>
 #include <sys/ioctl.h>
@@ -40,7 +40,7 @@ static void *malloc_with_fd(size_t len, int *fd) {
   return addr;
 }
 
-#ifndef __APPLE__
+#ifdef __ASIUS_HARDWARE__
 static void *dma_heap_alloc(size_t len, int *fd) {
   int heap_fd = open("/dev/dma_heap/system", O_RDWR | O_CLOEXEC);
   if (heap_fd < 0) return MAP_FAILED;
@@ -78,7 +78,7 @@ static int sync_dma_buffer(int fd, uint64_t flags) {
 void VisionBuf::allocate(size_t length) {
   this->len = length;
   this->mmap_len = this->len + sizeof(uint64_t);
-#ifndef __APPLE__
+#ifdef __ASIUS_HARDWARE__
   this->addr = dma_heap_alloc(this->mmap_len, &this->fd);
   if (this->addr != MAP_FAILED) this->handle = -1;
 #endif
@@ -107,7 +107,7 @@ void VisionBuf::init_yuv(size_t init_width, size_t init_height, size_t init_stri
 }
 
 int VisionBuf::sync(int dir) {
-#ifndef __APPLE__
+#ifdef __ASIUS_HARDWARE__
   assert(dir == VISIONBUF_SYNC_FROM_DEVICE || dir == VISIONBUF_SYNC_TO_DEVICE);
   uint64_t access = dir == VISIONBUF_SYNC_FROM_DEVICE ? DMA_BUF_SYNC_READ : DMA_BUF_SYNC_WRITE;
   int ret = sync_dma_buffer(this->fd, DMA_BUF_SYNC_START | access);
