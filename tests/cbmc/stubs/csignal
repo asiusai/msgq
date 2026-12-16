@@ -1,0 +1,5 @@
+#pragma once
+#include <signal.h>
+namespace std {
+using ::signal;
+}  // namespace std

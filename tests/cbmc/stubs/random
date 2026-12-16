@@ -1,0 +1,15 @@
+#pragma once
+#include <cstdint>
+namespace std {
+struct random_device {
+  random_device(const char *) {}
+};
+static uint64_t cbmc_uid_counter = 1ULL;
+template <typename T>
+struct uniform_int_distribution {
+  uniform_int_distribution(uint64_t, uint64_t) {}
+  uint64_t operator()(random_device &) {
+    return (cbmc_uid_counter++) & 0xFFFFFFFFULL;
+  }
+};
+}  // namespace std

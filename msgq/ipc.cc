@@ -19,13 +19,15 @@ static bool messaging_use_fake(){
 
 void Message::init(size_t sz) {
   size = sz;
-  data = new char[size];
+  data = (size > 0) ? new char[size] : NULL;
 }
 
 void Message::init(char * d, size_t sz) {
   size = sz;
-  data = new char[size];
-  memcpy(data, d, size);
+  data = (size > 0) ? new char[size] : NULL;
+  if (size > 0) {
+    memcpy(data, d, size);
+  }
 }
 
 void Message::takeOwnership(char * d, size_t sz) {
@@ -38,6 +40,7 @@ void Message::close() {
     delete[] data;
   }
   size = 0;
+  data = NULL;
 }
 
 Message::~Message() {

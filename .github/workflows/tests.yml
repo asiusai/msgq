@@ -19,3 +19,18 @@ jobs:
       - uses: actions/checkout@v7
       - run: ./test.sh
         timeout-minutes: 1
+
+  cbmc:
+    name: cbmc
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install CBMC 6.11.0
+        run: |
+          curl -fsSL https://github.com/diffblue/cbmc/releases/download/cbmc-6.11.0/ubuntu-24.04-cbmc-6.11.0-Linux.deb -o /tmp/cbmc.deb
+          echo "b3721aa541038384d7801ea3aeabbcddc3e8845ac8f1cbff637cf8dec7481ac8  /tmp/cbmc.deb" | sha256sum -c -
+          sudo dpkg -i /tmp/cbmc.deb
+          rm -f /tmp/cbmc.deb
+      - name: Run CBMC formal proofs
+        run: ./tests/cbmc/run_cbmc.sh

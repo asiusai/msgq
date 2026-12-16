@@ -1,0 +1,13 @@
+#pragma once
+#include <cstddef>
+namespace std {
+struct string {
+  const char *s;
+  string() : s("") {}
+  string(const char *p) : s(p ? p : "") {}
+  const char *c_str() const { return s; }
+  string &operator+=(const string &) { return *this; }
+  string operator+(const char *) const { return *this; }
+  string operator+(const string &) const { return *this; }
+};
+}  // namespace std
