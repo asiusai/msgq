@@ -1,0 +1,39 @@
+#pragma once
+#include <cstdint>
+namespace std {
+template <typename T>
+struct atomic {
+  T val;
+  atomic() : val(0) {}
+  explicit atomic(T v) : val(v) {}
+  T load() const { return val; }
+  void store(T v) { val = v; }
+  operator T() const { return val; }
+  bool operator&&(bool rhs) const { return (val != 0) && rhs; }
+  T operator=(T v) { val = v; return v; }
+  bool operator!() const { return val == 0; }
+  bool operator==(T rhs) const { return val == rhs; }
+  bool operator!=(T rhs) const { return val != rhs; }
+  bool operator==(int rhs) const { return val == (T)rhs; }
+  bool operator!=(int rhs) const { return val != (T)rhs; }
+  bool operator==(const atomic<T> &rhs) const { return val == rhs.val; }
+  bool operator!=(const atomic<T> &rhs) const { return val != rhs.val; }
+  T operator&(uint64_t m) const { return val & (T)m; }
+  T operator>>(unsigned s) const { return val >> s; }
+};
+
+template <typename T>
+inline bool atomic_compare_exchange_strong(atomic<T> *obj, T *expected, T desired) {
+  if (obj->val == *expected) {
+    obj->val = desired;
+    return true;
+  }
+  *expected = obj->val;
+  return false;
+}
+}  // namespace std
+
+inline bool operator==(uint64_t lhs, const std::atomic<uint64_t> &rhs) { return lhs == rhs.val; }
+inline bool operator!=(uint64_t lhs, const std::atomic<uint64_t> &rhs) { return lhs != rhs.val; }
+inline bool operator==(int64_t lhs, const std::atomic<int64_t> &rhs) { return lhs == rhs.val; }
+inline bool operator!=(int64_t lhs, const std::atomic<int64_t> &rhs) { return lhs != rhs.val; }

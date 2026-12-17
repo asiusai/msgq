@@ -1,0 +1,13 @@
+#pragma once
+#include <string>
+namespace std {
+struct ostream_stub {
+  ostream_stub &operator<<(const char *) { return *this; }
+  ostream_stub &operator<<(const string &) { return *this; }
+  ostream_stub &operator<<(char) { return *this; }
+  ostream_stub &operator<<(int) { return *this; }
+  ostream_stub &operator<<(unsigned long) { return *this; }
+};
+static ostream_stub cout;
+static const char endl = '\n';
+}  // namespace std
