@@ -1,9 +1,0 @@
-#pragma once
-#include <cstddef>
-namespace std {
-struct nothrow_t {};
-static const nothrow_t nothrow = {};
-}  // namespace std
-static inline void *__placement_new_array(size_t count, size_t elem_size, void *) {
-  return new char[count * elem_size];
-}

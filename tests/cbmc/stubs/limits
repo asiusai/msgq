@@ -1,9 +1,0 @@
-#pragma once
-#include <cstdint>
-namespace std {
-template <typename T>
-struct numeric_limits {
-  static uint32_t max() { return 0xFFFFFFFFU; }
-};
-template struct numeric_limits<uint32_t>;
-}  // namespace std
