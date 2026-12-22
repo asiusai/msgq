@@ -522,3 +522,45 @@ TEST_CASE("msgq_poll multiple queues")
   msgq_close_queue(&reader1);
   msgq_close_queue(&reader2);
 }
+
+TEST_CASE("msgq wraparound exact-offset invalidation and full-cycle ready/recv")
+{
+  cleanup_test_queue();
+  msgq_queue_t pub, sub;
+  msgq_new_queue(&pub, "test_queue", 128);
+  msgq_new_queue(&sub, "test_queue", 128);
+  msgq_init_publisher(&pub);
+  msgq_init_subscriber(&sub);
+
+  char payload[24];
+  for (int i = 0; i < 24; i++) payload[i] = (char)(i + 1);
+  msgq_msg_t m;
+  msgq_msg_init_data(&m, payload, sizeof(payload));
+
+  // 3 messages (32 bytes aligned each) fill [0..96); reader catches up to (cycle=0, ptr=96)
+  for (int i = 0; i < 3; i++) REQUIRE(msgq_msg_send(&m, &pub) == 24);
+  for (int i = 0; i < 3; i++) {
+    msgq_msg_t r;
+    REQUIRE(msgq_msg_recv(&r, &sub) == 24);
+    msgq_msg_close(&r);
+  }
+
+  // Writer sends 3 more messages -> wraps to (cycle=1, ptr=96); reader is at (cycle=0, ptr=96)
+  for (int i = 0; i < 3; i++) REQUIRE(msgq_msg_send(&m, &pub) == 24);
+  REQUIRE(msgq_msg_ready(&sub) == 1);
+
+  // Writer wraps a second time at ptr=96 -> reader at exact wrap offset (cycle=0, ptr=96) must be invalidated
+  REQUIRE(msgq_msg_send(&m, &pub) == 24);
+  REQUIRE(*sub.read_valids[0] == 0);
+
+  // Zero-size init/close does not allocate and zero-size send is rejected cleanly
+  msgq_msg_t zero;
+  REQUIRE(msgq_msg_init_size(&zero, 0) == 0);
+  REQUIRE(zero.data == NULL);
+  REQUIRE(msgq_msg_send(&zero, &pub) == -1);
+  msgq_msg_close(&zero);
+
+  msgq_msg_close(&m);
+  msgq_close_queue(&pub);
+  msgq_close_queue(&sub);
+}
