@@ -10,6 +10,7 @@
 #include <csignal>
 #include <random>
 #include <string>
+#include <limits>
 
 #include <poll.h>
 #include <sys/ioctl.h>
@@ -30,7 +31,7 @@ void sigusr2_handler(int signal) {
 
 uint64_t msgq_get_uid(void){
   std::random_device rd("/dev/urandom");
-  std::uniform_int_distribution<uint64_t> distribution(0, UINT32_MAX);
+  std::uniform_int_distribution<uint64_t> distribution(0, std::numeric_limits<uint32_t>::max());
 
   #ifdef __APPLE__
     // TODO: this doesn't work
@@ -332,118 +333,117 @@ int msgq_msg_send(msgq_msg_t * msg, msgq_queue_t *q){
 
 
 int msgq_msg_ready(msgq_queue_t * q){
-  while (true) {
-    int id = q->reader_id;
-    assert(id >= 0); // Make sure subscriber is initialized
+ start:
+  int id = q->reader_id;
+  assert(id >= 0); // Make sure subscriber is initialized
 
-    if (q->read_uid_local != *q->read_uids[id]){
-      //std::cout << q->endpoint << ": Reader was evicted, reconnecting" << std::endl;
-      msgq_init_subscriber(q);
-      continue;
-    }
-
-    // Check valid
-    if (!*q->read_valids[id]){
-      msgq_reset_reader(q);
-      continue;
-    }
-
-    uint32_t read_cycles, read_pointer;
-    UNPACK64(read_cycles, read_pointer, *q->read_pointers[id]);
-
-    uint32_t write_cycles, write_pointer;
-    UNPACK64(write_cycles, write_pointer, *q->write_pointer);
-
-    // Check if new message is available
-    return (read_pointer != write_pointer) || (read_cycles != write_cycles);
+  if (q->read_uid_local != *q->read_uids[id]){
+    //std::cout << q->endpoint << ": Reader was evicted, reconnecting" << std::endl;
+    msgq_init_subscriber(q);
+    goto start;
   }
+
+  // Check valid
+  if (!*q->read_valids[id]){
+    msgq_reset_reader(q);
+    goto start;
+  }
+
+  uint32_t read_cycles, read_pointer;
+  UNPACK64(read_cycles, read_pointer, *q->read_pointers[id]);
+
+  uint32_t write_cycles, write_pointer;
+  UNPACK64(write_cycles, write_pointer, *q->write_pointer);
+
+  // Check if new message is available
+  return (read_pointer != write_pointer) || (read_cycles != write_cycles);
 }
 
 int msgq_msg_recv(msgq_msg_t * msg, msgq_queue_t * q){
-  while (true) {
-    int id = q->reader_id;
-    assert(id >= 0); // Make sure subscriber is initialized
+ start:
+  int id = q->reader_id;
+  assert(id >= 0); // Make sure subscriber is initialized
 
-    if (q->read_uid_local != *q->read_uids[id]){
-      //std::cout << q->endpoint << ": Reader was evicted, reconnecting" << std::endl;
-      msgq_init_subscriber(q);
-      continue;
-    }
-
-    // Check valid
-    if (!*q->read_valids[id]){
-      msgq_reset_reader(q);
-      continue;
-    }
-
-    uint32_t read_cycles, read_pointer;
-    UNPACK64(read_cycles, read_pointer, *q->read_pointers[id]);
-
-    uint32_t write_cycles, write_pointer;
-    UNPACK64(write_cycles, write_pointer, *q->write_pointer);
-
-    char * p = q->data + read_pointer;
-
-    // Check if new message is available
-    if ((read_pointer == write_pointer) && (read_cycles == write_cycles)) {
-      msg->size = 0;
-      msg->data = NULL;
-      return 0;
-    }
-
-    // Read potential message size
-    std::atomic<int64_t> *size_p = reinterpret_cast<std::atomic<int64_t>*>(p);
-    std::int64_t size = *size_p;
-
-    // Check if the size that was read is valid
-    if (!*q->read_valids[id]){
-      msgq_reset_reader(q);
-      continue;
-    }
-
-    // If size is -1 the buffer was full, and we need to wrap around
-    if (size == -1){
-      read_cycles++;
-      PACK64(*q->read_pointers[id], read_cycles, 0);
-      continue;
-    }
-
-    // crashing is better than passing garbage data to the consumer
-    // the size will have weird value if it was overwritten by data accidentally
-    assert(size > 0);
-    assert(read_pointer + sizeof(std::int64_t) + (uint64_t)size <= q->size);
-
-    uint32_t new_read_pointer = ALIGN(read_pointer + sizeof(std::int64_t) + size);
-
-    // If conflate is true, check if this is the latest message, else start over
-    if (q->read_conflate){
-      if ((new_read_pointer != write_pointer) || (read_cycles != write_cycles)){
-        // Update read pointer
-        PACK64(*q->read_pointers[id], read_cycles, new_read_pointer);
-        continue;
-      }
-    }
-
-    // Copy message
-    if (msgq_msg_init_size(msg, size) < 0)
-      return -1;
-
-    __sync_synchronize();
-    memcpy(msg->data, p + sizeof(int64_t), size);
-    __sync_synchronize();
-
-    // Update read pointer
-    PACK64(*q->read_pointers[id], read_cycles, new_read_pointer);
-
-    // Check if the actual data that was copied is valid
-    if (!*q->read_valids[id]){
-      msgq_msg_close(msg);
-      msgq_reset_reader(q);
-      continue;
-    }
-
-    return msg->size;
+  if (q->read_uid_local != *q->read_uids[id]){
+    //std::cout << q->endpoint << ": Reader was evicted, reconnecting" << std::endl;
+    msgq_init_subscriber(q);
+    goto start;
   }
+
+  // Check valid
+  if (!*q->read_valids[id]){
+    msgq_reset_reader(q);
+    goto start;
+  }
+
+  uint32_t read_cycles, read_pointer;
+  UNPACK64(read_cycles, read_pointer, *q->read_pointers[id]);
+
+  uint32_t write_cycles, write_pointer;
+  UNPACK64(write_cycles, write_pointer, *q->write_pointer);
+
+  char * p = q->data + read_pointer;
+
+  // Check if new message is available
+  if ((read_pointer == write_pointer) && (read_cycles == write_cycles)) {
+    msg->size = 0;
+    msg->data = NULL;
+    return 0;
+  }
+
+  // Read potential message size
+  std::atomic<int64_t> *size_p = reinterpret_cast<std::atomic<int64_t>*>(p);
+  std::int64_t size = *size_p;
+
+  // Check if the size that was read is valid
+  if (!*q->read_valids[id]){
+    msgq_reset_reader(q);
+    goto start;
+  }
+
+  // If size is -1 the buffer was full, and we need to wrap around
+  if (size == -1){
+    read_cycles++;
+    PACK64(*q->read_pointers[id], read_cycles, 0);
+    goto start;
+  }
+
+  // crashing is better than passing garbage data to the consumer
+  // the size will have weird value if it was overwritten by data accidentally
+  assert(size > 0);
+  assert(read_pointer + sizeof(std::int64_t) + (uint64_t)size <= q->size);
+
+  uint32_t new_read_pointer = ALIGN(read_pointer + sizeof(std::int64_t) + size);
+
+  // If conflate is true, check if this is the latest message, else start over
+  if (q->read_conflate){
+    if ((new_read_pointer != write_pointer) || (read_cycles != write_cycles)){
+      // Update read pointer
+      PACK64(*q->read_pointers[id], read_cycles, new_read_pointer);
+      goto start;
+    }
+  }
+
+  // Copy message
+  if (msgq_msg_init_size(msg, size) < 0)
+    return -1;
+
+  __sync_synchronize();
+  memcpy(msg->data, p + sizeof(int64_t), size);
+  __sync_synchronize();
+
+  // Update read pointer
+  PACK64(*q->read_pointers[id], read_cycles, new_read_pointer);
+
+  // Check if the actual data that was copied is valid
+  if (!*q->read_valids[id]){
+    msgq_msg_close(msg);
+    msgq_reset_reader(q);
+    goto start;
+  }
+
+
+  return msg->size;
 }
 
 
