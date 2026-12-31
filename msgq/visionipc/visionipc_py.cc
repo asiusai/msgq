@@ -65,6 +65,11 @@ NB_MODULE(_visionipc, m) {
         auto *target = static_cast<uint8_t *>(buf->addr);
         for (size_t i = 0; i < data.size(); ++i) target[i] = source[static_cast<int64_t>(i) * data.stride(0)];
       }
+      // Clients do not sync on recv. Write the CPU copy back before device consumers read it.
+      if (buf->sync(VISIONBUF_SYNC_TO_DEVICE) != 0) {
+        PyErr_SetString(PyExc_OSError, "failed to sync buffer");
+        throw nb::python_error();
+      }
       buf->set_frame_id(frame_id);
       VisionIpcBufExtra extra = {frame_id, timestamp_sof, timestamp_eof, false};
       server.send(buf, &extra, false);

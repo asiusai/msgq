@@ -115,10 +115,6 @@ VisionBuf * VisionIpcClient::recv(VisionIpcBufExtra * extra, const int timeout_m
     *extra = packet->extra;
   }
 
-  if (buf->sync(VISIONBUF_SYNC_TO_DEVICE) != 0) {
-    std::cerr << "Failed to sync buffer" << std::endl;
-  }
-
   delete r;
   return buf;
 }
