@@ -63,10 +63,21 @@ int VisionBuf::sync(int dir) {
 }
 
 int VisionBuf::free() {
-  int err = munmap(this->addr, this->mmap_len);
-  if (err != 0) return err;
+  int err = 0;
+  if (this->addr != nullptr && this->mmap_len > 0) {
+    err = munmap(this->addr, this->mmap_len);
+  }
+  this->addr = nullptr;
+  this->mmap_len = 0;
+  this->frame_id = nullptr;
+  this->y = nullptr;
+  this->uv = nullptr;
 
-  err = close(this->fd);
+  if (this->fd >= 0) {
+    int close_err = close(this->fd);
+    if (err == 0) err = close_err;
+    this->fd = -1;
+  }
   return err;
 }
 

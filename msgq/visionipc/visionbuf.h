@@ -17,8 +17,8 @@ class VisionBuf {
   size_t len = 0;
   size_t mmap_len = 0;
   void * addr = nullptr;
-  uint64_t *frame_id;
-  int fd = 0;
+  uint64_t *frame_id = nullptr;
+  int fd = -1;
 
   size_t width = 0;
   size_t height = 0;

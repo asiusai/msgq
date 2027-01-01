@@ -121,14 +121,29 @@ int VisionBuf::sync(int dir) {
 }
 
 int VisionBuf::free() {
-  int err = munmap(this->addr, this->mmap_len);
-  if (err != 0) return err;
+  int err = 0;
+  if (this->addr != nullptr && this->mmap_len > 0) {
+    err = munmap(this->addr, this->mmap_len);
+  }
+  this->addr = nullptr;
+  this->mmap_len = 0;
+  this->frame_id = nullptr;
+  this->y = nullptr;
+  this->uv = nullptr;
 
-  err = close(this->fd);
-  if (err != 0) return err;
+  if (this->fd >= 0) {
+    int close_err = close(this->fd);
+    if (err == 0) err = close_err;
+    this->fd = -1;
+  }
 
-  struct ion_handle_data handle_data = {.handle = this->handle};
-  return HANDLE_EINTR(ioctl(ion_fd(), ION_IOC_FREE, &handle_data));
+  if (this->handle != 0) {
+    struct ion_handle_data handle_data = {.handle = this->handle};
+    int ion_err = HANDLE_EINTR(ioctl(ion_fd(), ION_IOC_FREE, &handle_data));
+    if (err == 0) err = ion_err;
+    this->handle = 0;
+  }
+  return err;
 }
 
 uint64_t VisionBuf::get_frame_id() {
