@@ -61,6 +61,25 @@ void VisionIpcServer::create_buffers_with_sizes(VisionStreamType type, size_t nu
   sockets[type] = PubSocket::create(get_endpoint_name(name, type));
 }
 
+void VisionIpcServer::import_buffers_with_sizes(VisionStreamType type, const std::vector<int> &fds, size_t width, size_t height, size_t size, size_t stride, size_t uv_offset) {
+  assert(fds.size() < VISIONIPC_MAX_FDS);
+
+  for (size_t i = 0; i < fds.size(); i++) {
+    VisionBuf* buf = new VisionBuf();
+    buf->fd = fds[i];
+    buf->len = size;
+    buf->mmap_len = size + sizeof(uint64_t);
+    buf->import();
+    buf->idx = i;
+    buf->type = type;
+    buf->init_yuv(width, height, stride, uv_offset);
+    buffers[type].push_back(buf);
+  }
+
+  cur_idx[type] = 0;
+  sockets[type] = PubSocket::create(get_endpoint_name(name, type));
+}
+
 
 void VisionIpcServer::start_listener(){
   listener_thread = std::thread(&VisionIpcServer::listener, this);
